@@ -34,7 +34,7 @@ export default function Home() {
                 <p>Creation Date: 13 September 2023</p>
                 <p>Registry Expiry Date: 13 September 2028</p>
                 <p>Registry Domain ID: 2813449722_DOMAIN_COM-VRSN</p>
-                <p>Registrar WHOIS: whois.cloudflare.comm</p>
+                <p>Registrar WHOIS: whois.cloudflare.com</p>
                 <p>Registrar: Cloudflare, Inc.</p>
                 <p>Registrar IANA ID: 1910</p>
               </div>
