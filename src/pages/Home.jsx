@@ -1,171 +1,156 @@
+import { useState } from "react";
+import {
+  ArrowUpRight,
+  Globe,
+  LayoutGrid,
+  List,
+  Pause,
+  Play,
+} from "lucide-react";
+import {
+  AnimatePresence,
+  motion,
+  MotionConfig,
+  useReducedMotion,
+} from "motion/react";
 import logo from "../assets/images/enterlancecom.svg";
 import { HoleBackground } from "@/components/animate-ui/components/backgrounds/hole";
+import Folder from "@/components/Folder";
+import Details from "@/components/Details";
+import { projects } from "../projects";
+import "./home.css";
+
+const views = [
+  { name: "Grid", icon: LayoutGrid },
+  { name: "List", icon: List },
+];
+
+function Introduction({ onInfo, obscured }) {
+  const reduced = useReducedMotion();
+  const [paused, setPaused] = useState(false);
+  return (
+    <header className="intro">
+      <div className="intro-copy">
+        <h1>
+          <img alt="Enterlance" className="wordmark" src={logo} />
+        </h1>
+        <p>
+          We build websites, apps and open‑source tools.{" "}
+          <span>Exploring design and code since 2023.</span>
+        </p>
+        <nav aria-label="Social">
+          <a href="https://t.me/enterlance">
+            Telegram <ArrowUpRight aria-hidden="true" />
+          </a>
+          <a href="https://t.me/vlascut">
+            Contact us <ArrowUpRight aria-hidden="true" />
+          </a>
+        </nav>
+      </div>
+      <HoleBackground paused={paused || reduced || obscured} />
+      <div className="intro-footer">
+        <span>© 2026 Vlas Kolbasko</span>
+        <button onClick={onInfo} aria-haspopup="dialog">
+          <Globe size={16} aria-hidden="true" /> Domain Whois
+        </button>
+        {!reduced && (
+          <button
+            className="playback"
+            aria-label={paused ? "Play animation" : "Pause animation"}
+            onClick={() => setPaused(!paused)}
+          >
+            {paused ? (
+              <Play size={14} fill="currentColor" />
+            ) : (
+              <Pause size={14} fill="currentColor" />
+            )}
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}
 
 export default function Home() {
+  const [view, setView] = useState("Grid");
+  const [selection, setSelection] = useState(null);
+
+  function open(event, project) {
+    // Safari doesn't always focus a tapped button before the native dialog opens.
+    event.currentTarget.focus({ preventScroll: true });
+    setSelection({ project, trigger: event.currentTarget });
+  }
+
   return (
-    <div className="min-h-screen bg-white text-black">
-      <div className="mx-auto flex min-h-screen max-w-full flex-col lg:flex-row">
-        <aside className="relative flex w-full flex-col justify-between bg-black px-8 py-12 text-white lg:w-1/2 lg:px-16 lg:py-14">
-          <div className="relative mt-12 flex-1 z-[1000]">
-            <div className="flex h-full flex-col gap-10 lg:gap-12">
-              <img
-                alt="Enterlance"
-                className="h-10 invert sm:h-12 lg:h-20 w-fit"
-                src={logo}
-              />
-              <p className="max-w-2xl text-lg font-medium leading-relaxed text-white sm:text-xl lg:text-4xl">
-                We create creative content in the world of design and coding,
-                study interesting things, and try to be friendly since 2023.
-              </p>
+    <MotionConfig
+      reducedMotion="user"
+      transition={{ type: "spring", stiffness: 390, damping: 34 }}
+    >
+      <div
+        className="home"
+        data-blurred={!!selection}
+        onPointerDownCapture={(event) => {
+          event.currentTarget.dataset.pointer = "";
+        }}
+        onKeyDownCapture={(event) => {
+          delete event.currentTarget.dataset.pointer;
+        }}
+      >
+        <Introduction onInfo={open} obscured={!!selection} />
+        <main className="portfolio">
+          <div className="portfolio-header">
+            <h2>
+              Projects<sup>{projects.length}</sup>
+            </h2>
+            <div className="view-switch" role="group" aria-label="Project view">
+              {views.map(({ name, icon: Icon }) => (
+                <button
+                  key={name}
+                  aria-label={name + " view"}
+                  aria-pressed={name === view}
+                  onClick={() => setView(name)}
+                >
+                  {name === view && <motion.span layoutId="view" />}
+                  <Icon aria-hidden="true" size={18} strokeWidth={2.2} />
+                </button>
+              ))}
             </div>
           </div>
-          <p className="relative z-[1000] mt-16 max-w-md text-sm leading-relaxed text-white/70">
-            The website is the official hub for all of the company's
-            subprojects, as well as its portfolio Vlas Kolbasko © 2026 г.
-          </p>
-          <HoleBackground className="absolute inset-0 flex bottom-0" />
-        </aside>
-        <main className="flex w-full flex-col bg-white px-8 py-12 text-black lg:w-1/2 lg:px-16 lg:py-14">
-          <div className="flex h-full flex-col gap-5 text-base leading-relaxed sm:text-2xl sm:mt-12">
-            <section>
-              <h2 className="font-bold">Domain Whois</h2>
-              <div className="font-medium space-y-[-4px]">
-                <p>Registered Domain: ENTERLANCE.COM</p>
-                <p>Creation Date: 13 September 2023</p>
-                <p>Registry Expiry Date: 13 September 2028</p>
-                <p>Registry Domain ID: 2813449722_DOMAIN_COM-VRSN</p>
-                <p>Registrar WHOIS: whois.cloudflare.com</p>
-                <p>Registrar: Cloudflare, Inc.</p>
-                <p>Registrar IANA ID: 1910</p>
-              </div>
-            </section>
-            <section>
-              <h2 className="font-bold">Social</h2>
-              <div className="font-medium space-y-[-4px]">
-                <p>
-                  Website: <span className="italic">current</span>
-                </p>
-                <p>
-                  Telegram:{" "}
-                  <a className="underline" href="https://t.me/enterlance">
-                    https://t.me/enterlance
-                  </a>
-                </p>
-                <p>
-                  Contact Us:{" "}
-                  <a className="underline" href="https://t.me/vlascut">
-                    https://t.me/vlascut
-                  </a>
-                </p>
-              </div>
-            </section>
-            <section>
-              <h2 className="font-bold">Projects</h2>
-              <div className="flex flex-col font-medium space-y-[-4px]">
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://t.me/enterlancevpn"
+          <ul className="projects" data-view={view}>
+            {projects.map((project) => (
+              <li key={project.id}>
+                <motion.button
+                  className="project"
+                  onClick={(event) => open(event, project)}
+                  aria-haspopup="dialog"
+                  aria-expanded={selection?.project === project}
+                  whileTap={{ scale: 0.96 }}
                 >
-                  Enterlance VPN
-                </a>
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://enterlancevpn.com"
-                >
-                  Enterlance VPN Website
-                </a>
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://github.com/enterlance-vpn/mtproxy"
-                >
-                  Enterlance VPN — MTProxy Guide{" "}
-                  <span className="italic">(opensource)</span>
-                </a>
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://dvizhvdk.com"
-                >
-                  DVIZH VDK Website
-                </a>
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://shop.dvizhvdk.com"
-                >
-                  DVIZH VDK Shop eCommerce Website
-                </a>
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://paste.enterlance.com"
-                >
-                  Enterlance Paste
-                </a>
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://github.com/enterlance-labs/senderbot"
-                >
-                  Enterlance Sender <span className="italic">(opensource)</span>
-                </a>
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://vcf-converter.enterlance.com"
-                >
-                  Enterlance VCF Converter
-                </a>
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://github.com/enterlance-labs/etul"
-                >
-                  Enterlance Telegram User Logger{" "}
-                  <span className="italic">(opensource)</span>
-                </a>
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://github.com/enterlance-labs/enterlance-currency"
-                >
-                  Enterlance Currency API{" "}
-                  <span className="italic">(opensource)</span>
-                </a>
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://ripper.enterlance.com"
-                >
-                  Enterlance Ripper <span className="italic">(outdated)</span>
-                </a>
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://atlantrp.vercel.app"
-                >
-                  Atlant RP Minecraft Website{" "}
-                  <span className="italic">(outdated)</span>
-                </a>
-                <a
-                  className="underline"
-                  target="_blank"
-                  href="https://kolbasko.com"
-                >
-                  Simon Kolbasko - Tennis Coach Website
-                </a>
-                <span>
-                  Enterlance Stormtrooper{" "}
-                  <span className="italic">(outdated)</span>
-                </span>
-              </div>
-            </section>
-          </div>
+                  <Folder project={project} />
+                  <motion.span layout="position" className="project-name">
+                    {project.name}
+                  </motion.span>
+                  <motion.span layout="position" className="project-category">
+                    {project.category}
+                  </motion.span>
+                  {view === "List" && (
+                    <ArrowUpRight
+                      className="project-arrow"
+                      size={19}
+                      aria-hidden="true"
+                    />
+                  )}
+                </motion.button>
+              </li>
+            ))}
+          </ul>
         </main>
       </div>
-    </div>
+      <AnimatePresence>
+        {selection && (
+          <Details {...selection} onClose={() => setSelection(null)} />
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }

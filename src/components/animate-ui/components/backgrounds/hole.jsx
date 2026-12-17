@@ -1,343 +1,144 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useEffect, useRef } from "react";
+import { useInView } from "motion/react";
 
-"use client";
-import * as React from "react";
-import { motion } from "motion/react";
+const tau = Math.PI * 2;
 
-import { cn } from "@/lib/utils";
+// A perspective grid spiralling down into a tilted, flared tunnel.
+function point(angle, t) {
+  const r = 0.097 + t * t * 1.32;
+  const a = angle + 1.45 * t;
+  const x = r * Math.cos(a);
+  const y = r * Math.sin(a);
+  const depth = (0.063 - 0.021 * Math.sin(a)) * Math.exp(-t * t * 45);
+  const ripple = 0.081 * t * Math.sin(2 * a + 3 * t + 0.5);
+  return [x, 0.5 * y - 0.295 * x + depth + ripple - 0.025];
+}
 
-function HoleBackground({
-  strokeColor = "#737373",
-  numberOfLines = 50,
-  numberOfDiscs = 50,
-  particleRGBColor = [255, 255, 255],
-  className,
-  children,
-  ...props
-}) {
-  const canvasRef = React.useRef(null);
-  const animationFrameIdRef = React.useRef(0);
-  const stateRef = React.useRef({
-    discs: [],
-    lines: [],
-    particles: [],
-    clip: {},
-    startDisc: {},
-    endDisc: {},
-    rect: { width: 0, height: 0 },
-    render: { width: 0, height: 0, dpi: 1 },
-    particleArea: {},
-    linesCanvas: null,
-  });
+function drawMesh(ctx, size) {
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 0.67);
+  glow.addColorStop(0, "#3732eb20");
+  glow.addColorStop(0.21, "#4335fc88");
+  glow.addColorStop(0.46, "#4d33ec28");
+  glow.addColorStop(1, "#16109400");
+  ctx.fillStyle = glow;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.save();
+  ctx.rotate(-0.25);
+  ctx.scale(1, 0.32);
+  const flare = ctx.createRadialGradient(0, 0.13, 0, 0, 0.13, 0.6);
+  flare.addColorStop(0, "#070619aa");
+  flare.addColorStop(0.32, "#845bff88");
+  flare.addColorStop(1, "#8426ff00");
+  ctx.fillStyle = flare;
+  ctx.fillRect(-1, -1, 2, 2);
+  ctx.restore();
+  ctx.globalCompositeOperation = "lighter";
 
-  const linear = (p) => p;
-  const easeInExpo = (p) => (p === 0 ? 0 : Math.pow(2, 10 * (p - 1)));
+  const hue = ctx.createLinearGradient(-0.5, 0.12, 0.5, -0.12);
+  hue.addColorStop(0, "#364be6");
+  hue.addColorStop(0.23, "#608eff");
+  hue.addColorStop(0.5, "#bdb9ff");
+  hue.addColorStop(0.77, "#c678ff");
+  hue.addColorStop(1, "#5724c6");
+  ctx.strokeStyle = hue;
+  ctx.lineWidth = 0.78 / size;
 
-  const tweenValue = React.useCallback((start, end, p, ease = null) => {
-    const delta = end - start;
-    const easeFn = ease === "inExpo" ? easeInExpo : linear;
-    return start + delta * easeFn(p);
-  }, []);
+  for (let i = 0; i < 62; i++) {
+    const t = i / 62;
+    ctx.globalAlpha = Math.min(t * 9, 1) * (1 - t) ** 1.25;
+    ctx.beginPath();
+    for (let j = 0; j <= 200; j++) ctx.lineTo(...point((j * tau) / 200, t));
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 0.34;
+  for (let i = 0; i < 110; i++) {
+    ctx.beginPath();
+    for (let j = 0; j <= 100; j++)
+      ctx.lineTo(...point((i * tau) / 110, j / 100));
+    ctx.stroke();
+  }
+}
 
-  const tweenDisc = React.useCallback(
-    (disc) => {
-      const { startDisc, endDisc } = stateRef.current;
-      disc.x = tweenValue(startDisc.x, endDisc.x, disc.p);
-      disc.y = tweenValue(startDisc.y, endDisc.y, disc.p, "inExpo");
-      disc.w = tweenValue(startDisc.w, endDisc.w, disc.p);
-      disc.h = tweenValue(startDisc.h, endDisc.h, disc.p);
-    },
-    [tweenValue],
+function sizeCanvas(ctx, width, height) {
+  const scale = Math.min(width, height * 1.7);
+  ctx.canvas.width = width;
+  ctx.canvas.height = height;
+  ctx.setTransform(
+    scale,
+    0,
+    0,
+    Math.min(height * 1.25, scale),
+    width / 2,
+    height * 0.49,
   );
+  return scale;
+}
 
-  const setSize = React.useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    stateRef.current.rect = { width: rect.width, height: rect.height };
-    stateRef.current.render = {
-      width: rect.width,
-      height: rect.height,
-      dpi: window.devicePixelRatio || 1,
-    };
-    canvas.width = stateRef.current.render.width * stateRef.current.render.dpi;
-    canvas.height =
-      stateRef.current.render.height * stateRef.current.render.dpi;
-  }, []);
+export function HoleBackground({ paused }) {
+  const grid = useRef(null);
+  const stars = useRef(null);
+  const paint = useRef(null);
+  const visible = useInView(grid);
 
-  const setDiscs = React.useCallback(() => {
-    const { width, height } = stateRef.current.rect;
-    stateRef.current.discs = [];
-    stateRef.current.startDisc = {
-      x: width * 0.5,
-      y: height * 0.45,
-      w: width * 0.75,
-      h: height * 0.7,
-    };
-    stateRef.current.endDisc = {
-      x: width * 0.5,
-      y: height * 0.95,
-      w: 0,
-      h: 0,
-    };
-    let prevBottom = height;
-    stateRef.current.clip = {};
-    for (let i = 0; i < numberOfDiscs; i++) {
-      const p = i / numberOfDiscs;
-      const disc = { p, x: 0, y: 0, w: 0, h: 0 };
-      tweenDisc(disc);
-      const bottom = disc.y + disc.h;
-      if (bottom <= prevBottom) {
-        stateRef.current.clip = { disc: { ...disc }, i };
-      }
-      prevBottom = bottom;
-      stateRef.current.discs.push(disc);
-    }
-    const clipPath = new Path2D();
-    const disc = stateRef.current.clip.disc;
-    clipPath.ellipse(disc.x, disc.y, disc.w, disc.h, 0, 0, Math.PI * 2);
-    clipPath.rect(disc.x - disc.w, 0, disc.w * 2, disc.y);
-    stateRef.current.clip.path = clipPath;
-  }, [numberOfDiscs, tweenDisc]);
+  useEffect(() => {
+    const mesh = grid.current.getContext("2d");
+    const ctx = stars.current.getContext("2d");
+    if (!mesh || !ctx) return;
+    const particles = Array.from({ length: 950 }, () => ({
+      angle: Math.random() * tau,
+      t: Math.random(),
+      size: (Math.random() ** 4 * 1.2 + 0.35) / 600,
+      speed: Math.random() * 0.05 + 0.025,
+      offset: (Math.random() - 0.5) ** 3 * 1.8,
+    }));
 
-  const setLines = React.useCallback(() => {
-    const { width, height } = stateRef.current.rect;
-    stateRef.current.lines = [];
-    const linesAngle = (Math.PI * 2) / numberOfLines;
-    for (let i = 0; i < numberOfLines; i++) {
-      stateRef.current.lines.push([]);
-    }
-    stateRef.current.discs.forEach((disc) => {
-      for (let i = 0; i < numberOfLines; i++) {
-        const angle = i * linesAngle;
-        const p = {
-          x: disc.x + Math.cos(angle) * disc.w,
-          y: disc.y + Math.sin(angle) * disc.h,
-        };
-        stateRef.current.lines[i].push(p);
-      }
-    });
-    const offCanvas = document.createElement("canvas");
-    offCanvas.width = width;
-    offCanvas.height = height;
-    const ctx = offCanvas.getContext("2d");
-    if (!ctx) return;
-    stateRef.current.lines.forEach((line) => {
-      ctx.save();
-      let lineIsIn = false;
-      line.forEach((p1, j) => {
-        if (j === 0) return;
-        const p0 = line[j - 1];
-        if (
-          !lineIsIn &&
-          (ctx.isPointInPath(stateRef.current.clip.path, p1.x, p1.y) ||
-            ctx.isPointInStroke(stateRef.current.clip.path, p1.x, p1.y))
-        ) {
-          lineIsIn = true;
-        } else if (lineIsIn) {
-          ctx.clip(stateRef.current.clip.path);
-        }
+    paint.current = (elapsed) => {
+      ctx.clearRect(-1, -2, 2, 4);
+      ctx.fillStyle = "#eeefff";
+      for (const particle of particles) {
+        particle.t = (particle.t + elapsed * particle.speed) % 1;
+        const { angle, t, offset, size } = particle;
+        const [x, y] = point(angle, t);
+        ctx.globalAlpha = Math.sin(t * Math.PI);
         ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.closePath();
-      });
-      ctx.restore();
-    });
-    stateRef.current.linesCanvas = offCanvas;
-  }, [numberOfLines, strokeColor]);
-
-  const initParticle = React.useCallback(
-    (start = false) => {
-      const sx =
-        stateRef.current.particleArea.sx +
-        stateRef.current.particleArea.sw * Math.random();
-      const ex =
-        stateRef.current.particleArea.ex +
-        stateRef.current.particleArea.ew * Math.random();
-      const dx = ex - sx;
-      const y = start
-        ? stateRef.current.particleArea.h * Math.random()
-        : stateRef.current.particleArea.h;
-      const r = 0.5 + Math.random() * 4;
-      const vy = 0.5 + Math.random();
-      return {
-        x: sx,
-        sx,
-        dx,
-        y,
-        vy,
-        p: 0,
-        r,
-        c: `rgba(${particleRGBColor[0]}, ${particleRGBColor[1]}, ${particleRGBColor[2]}, ${Math.random()})`,
-      };
-    },
-    [particleRGBColor],
-  );
-
-  const setParticles = React.useCallback(() => {
-    const { width, height } = stateRef.current.rect;
-    stateRef.current.particles = [];
-    const disc = stateRef.current.clip.disc;
-    stateRef.current.particleArea = {
-      sw: disc.w * 0.5,
-      ew: disc.w * 2,
-      h: height * 0.85,
-    };
-    stateRef.current.particleArea.sx =
-      (width - stateRef.current.particleArea.sw) / 2;
-    stateRef.current.particleArea.ex =
-      (width - stateRef.current.particleArea.ew) / 2;
-    const totalParticles = 100;
-    for (let i = 0; i < totalParticles; i++) {
-      stateRef.current.particles.push(initParticle(true));
-    }
-  }, [initParticle]);
-
-  const drawDiscs = React.useCallback(
-    (ctx) => {
-      ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2;
-      const outerDisc = stateRef.current.startDisc;
-      ctx.beginPath();
-      ctx.ellipse(
-        outerDisc.x,
-        outerDisc.y,
-        outerDisc.w,
-        outerDisc.h,
-        0,
-        0,
-        Math.PI * 2,
-      );
-      ctx.stroke();
-      ctx.closePath();
-      stateRef.current.discs.forEach((disc, i) => {
-        if (i % 5 !== 0) return;
-        if (disc.w < stateRef.current.clip.disc.w - 5) {
-          ctx.save();
-          ctx.clip(stateRef.current.clip.path);
-        }
-        ctx.beginPath();
-        ctx.ellipse(disc.x, disc.y, disc.w, disc.h, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.closePath();
-        if (disc.w < stateRef.current.clip.disc.w - 5) {
-          ctx.restore();
-        }
-      });
-    },
-    [strokeColor],
-  );
-
-  const drawLines = React.useCallback((ctx) => {
-    if (stateRef.current.linesCanvas) {
-      ctx.drawImage(stateRef.current.linesCanvas, 0, 0);
-    }
-  }, []);
-
-  const drawParticles = React.useCallback((ctx) => {
-    ctx.save();
-    ctx.clip(stateRef.current.clip.path);
-    stateRef.current.particles.forEach((particle) => {
-      ctx.fillStyle = particle.c;
-      ctx.beginPath();
-      ctx.rect(particle.x, particle.y, particle.r, particle.r);
-      ctx.closePath();
-      ctx.fill();
-    });
-    ctx.restore();
-  }, []);
-
-  const moveDiscs = React.useCallback(() => {
-    stateRef.current.discs.forEach((disc) => {
-      disc.p = (disc.p + 0.001) % 1;
-      tweenDisc(disc);
-    });
-  }, [tweenDisc]);
-
-  const moveParticles = React.useCallback(() => {
-    stateRef.current.particles.forEach((particle, idx) => {
-      particle.p = 1 - particle.y / stateRef.current.particleArea.h;
-      particle.x = particle.sx + particle.dx * particle.p;
-      particle.y -= particle.vy;
-      if (particle.y < 0) {
-        stateRef.current.particles[idx] = initParticle();
+        ctx.arc(x, y + offset, size, 0, tau);
+        ctx.fill();
       }
+    };
+
+    // The grid has its own layer. Only the small particles need frame updates.
+    const resize = new ResizeObserver(([entry]) => {
+      const dpi = Math.min(window.devicePixelRatio || 1, 2);
+      const width = entry.contentRect.width * dpi;
+      const height = entry.contentRect.height * dpi;
+      if (!width || !height) return;
+      drawMesh(mesh, sizeCanvas(mesh, width, height) / Math.sqrt(dpi));
+      sizeCanvas(ctx, width, height);
+      paint.current(0);
     });
-  }, [initParticle]);
+    resize.observe(grid.current);
+    return () => resize.disconnect();
+  }, []);
 
-  const tick = React.useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.save();
-    ctx.scale(stateRef.current.render.dpi, stateRef.current.render.dpi);
-    moveDiscs();
-    moveParticles();
-    drawDiscs(ctx);
-    drawLines(ctx);
-    drawParticles(ctx);
-    ctx.restore();
-    animationFrameIdRef.current = requestAnimationFrame(tick);
-  }, [moveDiscs, moveParticles, drawDiscs, drawLines, drawParticles]);
-
-  const init = React.useCallback(() => {
-    setSize();
-    setDiscs();
-    setLines();
-    setParticles();
-  }, [setSize, setDiscs, setLines, setParticles]);
-
-  React.useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    init();
-    tick();
-    const handleResize = () => {
-      setSize();
-      setDiscs();
-      setLines();
-      setParticles();
-    };
-    window.addEventListener("resize", handleResize);
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      cancelAnimationFrame(animationFrameIdRef.current);
-    };
-  }, [init, tick, setSize, setDiscs, setLines, setParticles]);
+  useEffect(() => {
+    if (!visible || paused || !paint.current) return;
+    let last = performance.now();
+    let frame;
+    function animate(now) {
+      if (now - last >= 1000 / 30) {
+        paint.current(Math.min(now - last, 50) / 1000);
+        last = now;
+      }
+      frame = requestAnimationFrame(animate);
+    }
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [paused, visible]);
 
   return (
-    <div
-      data-slot="hole-background"
-      className={cn(
-        "relative size-full overflow-hidden",
-        'before:content-[""] before:absolute before:top-1/2 before:left-1/2 before:block before:size-[140%] before:[background:radial-gradient(ellipse_at_50%_55%,transparent_10%,black_50%)] before:[transform:translate3d(-50%,-50%,0)]',
-        'after:content-[""] after:absolute after:z-[5] after:top-1/2 after:left-1/2 after:block after:size-full after:[background:radial-gradient(ellipse_at_50%_75%,#a900ff_20%,transparent_75%)] after:[transform:translate3d(-50%,-50%,0)] after:mix-blend-overlay',
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      <canvas
-        ref={canvasRef}
-        className="absolute inset-0 block size-full opacity-20"
-      />
-      <motion.div
-        className={cn(
-          "absolute top-[-71.5%] left-1/2 z-[3] w-[30%] h-[140%] rounded-b-full blur-3xl opacity-75 mix-blend-plus-lighter [transform:translate3d(-50%,0,0)] [background-position:0%_100%] [background-size:100%_200%]",
-          "[background:linear-gradient(20deg,#00f8f1,#ffbd1e20_16.5%,#fe848f_33%,#fe848f20_49.5%,#00f8f1_66%,#00f8f160_85.5%,#ffbd1e_100%)_0_100%_/_100%_200%]",
-        )}
-        animate={{ backgroundPosition: "0% 300%" }}
-        transition={{ duration: 5, ease: "linear", repeat: Infinity }}
-      />
-      <div className="absolute top-0 left-0 z-[7] size-full background:repeating-linear-gradient(transparent,transparent_1px,white_1px,white_2px) mix-blend-overlay opacity-50" />
+    <div className="art" aria-hidden="true">
+      <canvas ref={grid} />
+      <canvas ref={stars} />
     </div>
   );
 }
-
-export { HoleBackground };

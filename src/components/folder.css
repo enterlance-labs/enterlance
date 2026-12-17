@@ -1,0 +1,190 @@
+[data-project="vpn"] {
+  --tint: #479dfa;
+  --ink: #1256b7;
+}
+[data-project="dvizh"] {
+  --tint: #ff9550;
+  --ink: #b7490c;
+}
+[data-project="tennis"] {
+  --tint: #85d879;
+  --ink: #278039;
+}
+[data-project="paste"] {
+  --tint: #ac90ff;
+  --ink: #6841ba;
+}
+[data-project="sender"] {
+  --tint: #5bc4f3;
+  --ink: #0c78ae;
+}
+[data-project="contacts"] {
+  --tint: #ffca47;
+  --ink: #b56b09;
+}
+[data-project="logger"] {
+  --tint: #fa7c89;
+  --ink: #b12d47;
+}
+[data-project="currency"] {
+  --tint: #50cfb4;
+  --ink: #098067;
+}
+[data-project="archive"] {
+  --tint: #bfc3cc;
+  --ink: #686e79;
+}
+
+.folder {
+  position: relative;
+  transition: opacity 0.18s;
+  width: var(--folder-size);
+  font-size: var(--folder-size);
+  aspect-ratio: 4/3;
+  isolation: isolate;
+  perspective: 3em;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+.folder::before {
+  content: "";
+  position: absolute;
+  inset: auto 7% 0;
+  height: 7%;
+  border-radius: 50%;
+  background: #22243150;
+  filter: blur(0.042em);
+}
+
+.folder-back {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(175deg, var(--tint) 5%, var(--ink) 70%);
+  mask: url("../assets/images/folder.svg") center/contain no-repeat;
+}
+
+.paper {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 0.045em;
+  background: white;
+  box-shadow:
+    0 0 0 1px #0000000a,
+    0 0 0.05em #0002;
+  transition: transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.paper-back {
+  inset: 14% 7% 18% 9%;
+  transform: rotate(3deg);
+  background: linear-gradient(#fff, #d9dce6 20%);
+}
+
+.paper-front {
+  inset: 19% 6% 13%;
+  transform: rotate(-2deg);
+  padding: 0.025em;
+}
+
+.paper-front img {
+  border-radius: 0.028em;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.paper-lines {
+  position: absolute;
+  inset: 8%;
+  background: repeating-linear-gradient(
+    #d5d7e1 0 0.018em,
+    transparent 0.018em 0.055em
+  );
+  mask: linear-gradient(100deg, #000 65%, transparent);
+}
+
+.folder-cover {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inset: 29% 0 0;
+  border-radius: 0.075em;
+  transform-origin: bottom center;
+  background:
+    linear-gradient(166deg, #ffffff22, transparent 50%, #00000008),
+    linear-gradient(#ffffff55, transparent 58%, #00000009 96%, #00000012),
+    var(--tint);
+  box-shadow:
+    inset 0 1.5px 1px #ffffff90,
+    inset 0 -1.5px 1.5px #00000014,
+    inset 1px 0 #ffffff45,
+    inset -1px 0 #ffffff40,
+    0 0 0 0.5px #17172515,
+    0 -0.02em 0.045em #17172520,
+    0 0.05em 0.11em -0.04em #17172545;
+  transition: transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.folder-cover::before,
+.preview::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: url("../assets/images/grain.svg");
+  mix-blend-mode: soft-light;
+  opacity: 0.55;
+}
+
+.folder-mark {
+  width: 25%;
+  aspect-ratio: 1;
+  opacity: 0.82;
+  filter: drop-shadow(0 1px 0 #ffffff80);
+}
+
+.folder-mark > *,
+.preview-mark > * {
+  width: 100%;
+  height: 100%;
+}
+
+.dvizh-mark {
+  display: block;
+  background: currentColor;
+  mask: url("../assets/projects/dvizh.svg") center/contain no-repeat;
+  transform: scale(1.3);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .project[aria-expanded="true"] .folder {
+    opacity: 0;
+    transition-duration: 100ms;
+  }
+  .paper-front > * {
+    opacity: 0;
+    transition: opacity 240ms;
+  }
+
+  :is(.project:hover, .home:not([data-pointer]) .project:focus-visible)
+    .paper-front
+    > * {
+    opacity: 1;
+  }
+
+  :is(.project:hover, .home:not([data-pointer]) .project:focus-visible)
+    .paper-back {
+    transform: translate(-2%, -26%) rotate(-9deg);
+  }
+
+  :is(.project:hover, .home:not([data-pointer]) .project:focus-visible)
+    .paper-front {
+    transform: translate(3%, -38%) rotate(7deg);
+  }
+
+  :is(.project:hover, .home:not([data-pointer]) .project:focus-visible)
+    .folder-cover {
+    transform: rotateX(-32deg);
+  }
+}
